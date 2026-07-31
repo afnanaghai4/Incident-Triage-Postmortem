@@ -1,5 +1,7 @@
 # Backend Health Scaffold Session Summary
 
+This file is a historical record of the backend health scaffold session. Current database model progress from PR #8 is summarized in the addendum below.
+
 **Date:** 2026-07-29
 
 ## Context
@@ -24,8 +26,8 @@ Added the first runnable FastAPI backend foundation:
 
 - `backend/app/db/base.py`
   - Defines shared SQLAlchemy `Base`.
-  - Future models will inherit from this base.
-  - Alembic will later use `Base.metadata`.
+  - Database models inherit from this base.
+  - Alembic uses `Base.metadata` for autogeneration.
 
 - `backend/app/db/session.py`
   - Creates async SQLAlchemy engine.
@@ -103,6 +105,27 @@ Smoke tested health endpoints with FastAPI `TestClient`.
 
 Note: `TestClient` emitted a Starlette deprecation warning about `httpx`, but the endpoints worked.
 
+Additional PR #8 validation:
+
+```powershell
+.\.venv\Scripts\python.exe -c "from sqlalchemy.orm import configure_mappers; from app.modules.incidents.models import Incident, IncidentInput; from app.modules.analysis.models import Event, AnalysisRun, AnalysisResult, RunTrace; configure_mappers(); print('models ok')"
+```
+
+```powershell
+.\.venv\Scripts\python.exe -c "from app.db.base import Base; import app.modules.incidents.models; import app.modules.analysis.models; print(sorted(Base.metadata.tables.keys()))"
+```
+
+Confirmed metadata tables:
+
+```text
+analysis_results
+analysis_runs
+events
+incident_inputs
+incidents
+run_traces
+```
+
 ## Git / PR Work
 
 Created branch:
@@ -149,15 +172,31 @@ Decision:
 - Config hardening can be handled in the next backend infrastructure PR.
 - Ignore docstring coverage warning for now.
 
+## PR #8 Database Model Addendum
+
+PR #8 added the initial SQLAlchemy model definitions for:
+
+- `incidents`
+- `incident_inputs`
+- `events`
+- `analysis_runs`
+- `analysis_results`
+- `run_traces`
+
+PR #8 also wired Alembic to application settings and `Base.metadata`.
+
+Remaining persistence step:
+
+- Add Docker Compose PostgreSQL.
+- Generate and apply the initial Alembic migration once PostgreSQL is available.
+
 ## Recommended Next Step
 
 Next backend milestone:
 
 1. Add `.env.example`.
 2. Add Docker Compose PostgreSQL service.
-3. Wire Alembic to `Base.metadata` and settings.
-4. Define initial SQLAlchemy models for incidents and analysis.
-5. Generate and apply the first Alembic migration.
+3. Generate and apply the first Alembic migration.
 
 After that, implement the first incident API vertical slice:
 

@@ -278,7 +278,6 @@ Planned entities:
 **AnalysisResult**
 - `id`
 - `analysis_run_id`
-- `incident_id`
 - `summary`
 - `severity`
 - `affected_components`

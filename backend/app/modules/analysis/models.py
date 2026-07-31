@@ -2,7 +2,16 @@ import uuid
 from datetime import datetime
 from enum import Enum
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, func
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    Integer,
+    String,
+    Text,
+    func,
+)
 from sqlalchemy import Enum as SqlEnum
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -34,7 +43,6 @@ class Event(Base):
 
     input_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("incident_inputs.id", ondelete="SET NULL"),
         nullable=True,
     )
 
@@ -63,9 +71,14 @@ class Event(Base):
 
     incident = relationship("Incident")
 
-    input = relationship("IncidentInput")
+    input = relationship("IncidentInput", viewonly=True)
 
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["input_id", "incident_id"],
+            ["incident_inputs.id", "incident_inputs.incident_id"],
+            name="fk_events_input_incident",
+        ),
         Index("ix_events_incident_id", "incident_id"),
         Index("ix_events_timestamp", "timestamp"),
         Index("ix_events_source_type", "source_type"),
@@ -138,12 +151,6 @@ class AnalysisResult(Base):
         unique=True,
     )
 
-    incident_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("incidents.id", ondelete="CASCADE"),
-        nullable=False,
-    )
-
     summary: Mapped[str] = mapped_column(Text, nullable=False)
 
     severity: Mapped[str | None] = mapped_column(String(50), nullable=True)
@@ -168,11 +175,8 @@ class AnalysisResult(Base):
 
     analysis_run = relationship("AnalysisRun")
 
-    incident = relationship("Incident")
-
     __table_args__ = (
         Index("ix_analysis_results_analysis_run_id", "analysis_run_id"),
-        Index("ix_analysis_results_incident_id", "incident_id"),
     )
 
 

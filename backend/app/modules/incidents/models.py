@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from enum import Enum as PyEnum
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, func
+from sqlalchemy import DateTime, ForeignKey, Index, String, Text, UniqueConstraint, func
 from sqlalchemy import Enum as SqlEnum
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -119,6 +119,7 @@ class IncidentInput(Base):
     incident: Mapped["Incident"] = relationship(back_populates="inputs")
 
     __table_args__ = (
+        UniqueConstraint("id", "incident_id", name="uq_incident_inputs_id_incident_id"),
         Index("ix_incident_inputs_incident_id", "incident_id"),
         Index("ix_incident_inputs_input_type", "input_type"),
     )
