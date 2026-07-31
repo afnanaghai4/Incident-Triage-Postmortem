@@ -18,7 +18,7 @@ Key functionality planned for MVP:
 - Mitigation/action recommendations
 - Evidence-backed postmortem draft
 - Run trace visibility for workflow nodes
-- Optional OpenAI support, with deterministic fallback behavior
+- OpenAI-backed incident analysis with evidence-grounded outputs
 
 ## 2. Current Tech Stack
 
@@ -39,7 +39,7 @@ Key functionality planned for MVP:
 - **Migrations**: Alembic
 - **Background Work**: FastAPI background tasks for v1
 - **Parsing**: Python built-ins, regex, timestamp parsing, and optional `dateparser`
-- **LLM Mode**: OpenAI optional through `.env`; deterministic/rule-based analysis by default
+- **LLM Mode**: OpenAI required for analysis through `.env`
 
 ### Infrastructure
 - **Local Orchestration**: Docker Compose
@@ -104,7 +104,7 @@ Incident-Triage-Postmortem/
 
 ## 4. Backend Architecture
 
-The backend should be a modular FastAPI application with clear separation between API routes, persistence, deterministic tools, LLM helpers, and LangGraph orchestration.
+The backend should be a modular FastAPI application with clear separation between API routes, persistence, parsing/evidence tools, LLM helpers, and LangGraph orchestration.
 
 Core backend areas:
 
@@ -137,8 +137,9 @@ Core backend areas:
 
 4. **LangGraph Workflow**
    - Controlled workflow with explicit nodes and traceable state
-   - Deterministic tools used wherever possible
-   - Optional LLM calls only when `OPENAI_API_KEY` is configured
+   - Deterministic parsing and evidence extraction used before LLM reasoning
+   - OpenAI calls used for analysis, hypothesis generation, recommendations, and postmortem drafting
+   - Analysis endpoints should return a clean configuration error if `OPENAI_API_KEY` is missing
 
 5. **Cross-Cutting Production Practices**
    - Pydantic request/response schemas for every public API contract
@@ -276,26 +277,27 @@ Planned entities:
 
 **AnalysisResult**
 - `id`
+- `analysis_run_id`
 - `incident_id`
 - `summary`
 - `severity`
 - `affected_components`
-- `timeline_json`
-- `root_cause_hypotheses_json`
-- `recommended_actions_json`
-- `postmortem_json`
-- `evidence_check_json`
+- `timeline`
+- `root_cause_hypotheses`
+- `recommended_actions`
+- `postmortem`
+- `evidence_check`
 - `created_at`
 
 **RunTrace**
 - `id`
-- `incident_id`
-- `run_id`
+- `analysis_run_id`
 - `node_name`
 - `status`
 - `started_at`
 - `finished_at`
-- `error`
+- `duration_ms`
+- `error_summary`
 - `input_preview`
 - `output_preview`
 
@@ -308,20 +310,20 @@ Database standards:
 
 ## 8. LLM and Agent Behavior
 
-The MVP must work without a paid LLM API key.
+The MVP uses OpenAI for analysis. `OPENAI_API_KEY` is required to run the incident analysis workflow.
 
-Default behavior:
-- Parse events with deterministic Python tools
-- Build timeline with timestamp sorting and source metadata
-- Generate baseline summaries, hypotheses, actions, and postmortem sections from templates and heuristics
-- Require evidence snippets for every hypothesis and action
+Pre-LLM behavior:
+- Parse uploaded or pasted evidence with Python tools
+- Extract timestamps and candidate events
+- Build timeline context with source metadata
+- Preserve evidence snippets for traceability
 
-Optional OpenAI behavior:
-- Enabled only when `OPENAI_API_KEY` is present
-- Used for richer summaries, hypothesis wording, and postmortem prose
-- Must still produce structured outputs
+OpenAI behavior:
+- Used for summaries, root-cause hypotheses, action recommendations, and postmortem prose
+- Must produce structured outputs
 - Must not invent evidence
-- Must be mockable in tests
+- Must cite or reference available evidence snippets where possible
+- Must be wrapped behind a mockable service boundary in tests
 
 No real OpenAI API calls should happen in automated tests.
 
@@ -387,9 +389,9 @@ Completed:
   - Full web MVP
   - React Vite frontend
   - FastAPI backend
-  - LangGraph workflow
-  - PostgreSQL persistence
-  - Optional OpenAI mode
+- LangGraph workflow
+- PostgreSQL persistence
+- OpenAI-backed analysis mode
 
 Not yet implemented:
 - Backend scaffold
@@ -408,7 +410,7 @@ Immediate priorities:
 2. Scaffold frontend React Vite project.
 3. Add `.env.example` and Docker Compose.
 4. Implement incident persistence and API routes.
-5. Implement deterministic parsing tools and workflow state.
+5. Implement parsing/evidence tools and workflow state.
 6. Implement LangGraph workflow with trace capture.
 7. Add sample incident fixture.
 8. Build dashboard views against the API.
@@ -430,7 +432,7 @@ Recommended implementation order:
 
 - Do not commit secrets or real environment values.
 - Do not call real OpenAI API in tests.
-- Keep OpenAI optional for v1.
+- Require `OPENAI_API_KEY` only for running analysis, not for importing the app or running non-LLM tests.
 - Do not add Datadog, PagerDuty, Sentry, Jira, AWS, or other external integrations in v1.
 - Keep the first version local/demo friendly while still using production-style patterns.
 - Keep PRs and implementation steps focused.
@@ -442,7 +444,7 @@ Recommended implementation order:
 - Do not weaken tests to make implementation pass.
 - Do not swallow exceptions silently; log them with enough context and return user-safe errors.
 - Do not store API keys, tokens, stack traces, or secrets in run traces.
-- Do not invent evidence in LLM or deterministic outputs.
+- Do not invent evidence in LLM or parser outputs.
 
 ## 13. Industry Engineering Standards
 
@@ -452,7 +454,7 @@ Use these standards throughout implementation:
 - **Database**: PostgreSQL, SQLAlchemy, Alembic migrations, foreign keys, useful indexes, and JSONB only for flexible analysis payloads rather than core relational fields.
 - **Configuration**: environment-based settings, `.env.example` only, no committed secrets, and clear local/dev/test config separation.
 - **Observability**: structured logs, request/run correlation IDs, LangGraph node trace records, execution timings, and error summaries.
-- **Testing**: unit tests for deterministic tools, API/integration tests for backend behavior, frontend component tests, mocked LLM calls, and PostgreSQL-backed test coverage for persistence.
+- **Testing**: unit tests for parsing/evidence tools, API/integration tests for backend behavior, frontend component tests, mocked LLM calls, and PostgreSQL-backed test coverage for persistence.
 - **Security**: input validation, upload size/type limits, safe error messages, no secret leakage, no real external integrations in v1, and no raw stack traces in API responses.
 - **Maintainability**: modular backend services, thin route handlers, typed frontend API clients, small reusable UI components, and clear README setup instructions.
 - **Delivery**: Docker Compose should run the full local stack, and GitHub Actions should validate lint/test/build before changes are considered complete.
